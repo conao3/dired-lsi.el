@@ -58,6 +58,12 @@ Call it with no arguments.  It should return a string or nil."
   :group 'dired-lsi
   :type 'function)
 
+(defcustom dired-lsi-single-line nil
+  "Whether to show only the first line of each description.
+This affects display only; the description file is left unchanged."
+  :group 'dired-lsi
+  :type 'boolean)
+
 (defface dired-lsi-default-face
   '((t (:inherit font-lock-warning-face)))
   "Face for directory descriptions."
@@ -92,19 +98,31 @@ Call it with no arguments.  It should return a string or nil."
     (mapc #'delete-overlay
           (dired-lsi--overlays-in (point-min) (point-max)))))
 
+(defconst dired-lsi--description-file ".description.lsi"
+  "Name of the file containing a directory's description.")
+
+(defun dired-lsi--plain-text-p (description)
+  "Return non-nil when DESCRIPTION has no control characters but tab and LF."
+  (not (string-match-p "[\0-\10\13-\37\177-\237]" description)))
+
 (defun dired-lsi--read-description (dir)
-  "Read the description for DIR, returning nil if unavailable."
-  (let ((file (expand-file-name ".description.lsi" dir)))
-    (condition-case nil
-        (when (and (file-regular-p file) (file-readable-p file))
-          (with-temp-buffer
-            (insert-file-contents file)
-            (buffer-string)))
-      (file-error nil))))
+  "Read the description for directory DIR, or return nil if unavailable."
+  (condition-case nil
+      (when (file-directory-p dir)
+        (let ((file (expand-file-name dired-lsi--description-file dir)))
+          (when (and (file-regular-p file) (file-readable-p file))
+            (with-temp-buffer
+              (insert-file-contents file)
+              (let ((description (buffer-string)))
+                (when (dired-lsi--plain-text-p description)
+                  description))))))
+    (file-error nil)))
 
 (defun dired-lsi--modify-description (desc)
   "Format DESC to display at point at the end of a Dired line."
   (when desc
+    (when (and dired-lsi-single-line (string-match "\n" desc))
+      (setq desc (substring desc 0 (match-beginning 0))))
     (setq desc (string-trim-right desc))
     (unless (string-empty-p desc)
       (when (string-match-p "\n" desc)
@@ -127,9 +145,16 @@ Call it with no arguments.  It should return a string or nil."
         (dired-lsi--remove-all-overlays)
         (goto-char (point-min))
         (while (not (eobp))
-          (when-let* ((item (dired-get-filename nil 'noerror))
+          ;; Dired can move point when it reads a hidden subdirectory row.
+          (when-let* ((item (save-excursion (dired-get-filename nil t)))
                       (desc (dired-lsi--read-description item)))
-            (end-of-line)
+            ;; Anchor to visible text when Dired hides the symlink target.
+            (unless (and dired-hide-details-mode
+                         dired-hide-details-hide-symlink-targets
+                         (dired-move-to-filename)
+                         (dired-move-to-end-of-filename t)
+                         (looking-at-p "@? -> "))
+              (end-of-line))
             (when-let* ((display (dired-lsi--modify-description desc)))
               (dired-lsi--add-overlay (point) display)))
           (forward-line 1))
@@ -143,39 +168,73 @@ Call it with no arguments.  It should return a string or nil."
 
 ;;; Main
 
-(defvar dired-lsi-description-history nil)
+(defvar dired-lsi-description-history nil
+  "Minibuffer history for directory descriptions.")
+
+;;;###autoload
+(defun dired-lsi-refresh ()
+  "Reload the descriptions in the current Dired buffer.
+Unlike reverting the buffer, leave the directory listing itself unchanged."
+  (interactive)
+  (unless (and dired-lsi-mode (derived-mode-p 'dired-mode))
+    (user-error "Enable dired-lsi-mode in this Dired buffer first"))
+  (dired-lsi--refresh))
+
+(defun dired-lsi--check-description (description)
+  "Signal a user error if DESCRIPTION contains invalid control characters."
+  (unless (dired-lsi--plain-text-p description)
+    (user-error "Descriptions must be plain text (tabs and newlines are allowed)")))
+
+(defun dired-lsi--write-description (dir description)
+  "Write DESCRIPTION to directory DIR, or remove the file if empty."
+  (let ((file (expand-file-name dired-lsi--description-file dir)))
+    (cond
+     ((string-empty-p description)
+      (when (or (file-exists-p file) (file-symlink-p file))
+        (delete-file file)))
+     ((and (or (file-exists-p file) (file-symlink-p file))
+           (not (file-regular-p file)))
+      (user-error "Not a regular description file: %s" file))
+     (t
+      (with-temp-file file
+        (insert description))))))
 
 ;;;###autoload
 (defun dired-lsi-add-description (dir desc)
   "Set the description of directory DIR to DESC.
 Remove the description file when DESC is empty."
   (interactive
-   (let ((dir (dired-get-filename nil 'allow-dir)))
-     (unless (file-directory-p dir)
+   (let ((dir (and (derived-mode-p 'dired-mode)
+                   (dired-get-filename nil t))))
+     (unless (and dir (file-directory-p dir))
        (user-error "Select a directory to describe"))
      (list dir (read-string "Description: "
                             (dired-lsi--read-description dir)
                             'dired-lsi-description-history))))
-  (let ((file (expand-file-name ".description.lsi" dir)))
-    (if (string-empty-p desc)
-        (when (or (file-exists-p file) (file-symlink-p file))
-          (delete-file file))
-      (with-temp-file file
-        (insert desc))))
+  (unless (file-directory-p dir)
+    (user-error "Not a directory: %s" dir))
+  (dired-lsi--check-description desc)
+  (dired-lsi--write-description dir desc)
   (when dired-lsi-mode
     (dired-lsi--refresh)))
 
 ;;;###autoload
 (defun dired-lsi-mkdir-with-description (name desc)
-  "Make directory named NAME with dired-lsi DESC."
+  "Make directory NAME and store its description DESC.
+When called interactively in Dired, default to the subdirectory at point."
   (interactive
-   (list (read-string "Directory name: ")
-         (read-string "Description: " nil 'dired-lsi-description-history)))
-  (let ((dir (expand-file-name name)))
-    (when (file-exists-p dir)
+   (let* ((parent (if (derived-mode-p 'dired-mode)
+                      (dired-current-directory)
+                    default-directory))
+          (name (read-file-name "Create directory: " parent)))
+     (list (expand-file-name name parent)
+           (read-string "Description: " nil 'dired-lsi-description-history))))
+  (let ((dir (directory-file-name (expand-file-name name))))
+    (when (or (file-exists-p dir) (file-symlink-p dir))
       (user-error "Directory entry already exists: %s" dir))
-    (mkdir dir)
-    (dired-lsi-add-description dir desc)
+    (dired-lsi--check-description desc)
+    (make-directory dir)
+    (dired-lsi--write-description dir desc)
     (when (derived-mode-p 'dired-mode)
       (dired-revert))))
 

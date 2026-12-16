@@ -156,6 +156,190 @@
          (list dired-lsi-mode (dired-lsi-tests--descriptions))))
      '(t (" / Automatic")))))
 
+(defun dired-lsi-tests--overlay-for (file)
+  "Return the description overlay on the Dired row for FILE."
+  (save-excursion
+    (when (dired-goto-file file)
+      (car (dired-lsi--overlays-in (line-beginning-position)
+                                  (line-end-position))))))
+
+(cort-deftest dired-lsi-mode-matches-inserted-subdirectory-rows
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (let* ((branch (expand-file-name "branch" dir))
+              (root (expand-file-name "two words" dir))
+              (nested (expand-file-name "two words" branch)))
+         (mkdir branch)
+         (dired-lsi-mkdir-with-description root "Root")
+         (dired-lsi-mkdir-with-description nested "Nested")
+         (dired-insert-subdir branch)
+         (dired-lsi-mode 1)
+         (dired-goto-subdir (file-name-as-directory branch))
+         (dired-hide-subdir 1)
+         (dired-lsi-refresh)
+         (let ((still-hidden
+                (dired-subdir-hidden-p (file-name-as-directory branch))))
+           (dired-goto-subdir (file-name-as-directory branch))
+           (dired-hide-subdir 1)
+           (list still-hidden
+                 (substring-no-properties
+                  (overlay-get (dired-lsi-tests--overlay-for root)
+                               'after-string))
+                 (substring-no-properties
+                  (overlay-get (dired-lsi-tests--overlay-for nested)
+                               'after-string))))))
+     '(t " / Root" " / Nested"))))
+
+(cort-deftest dired-lsi-mode-anchors-before-hidden-symlink-target
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (let ((link (expand-file-name "alias" dir))
+             (broken (expand-file-name "broken" dir))
+             (dired-hide-details-hide-symlink-targets t))
+         (dired-lsi-mkdir-with-description "target" "Link target")
+         (make-symbolic-link "target" link)
+         (make-symbolic-link "missing" broken)
+         (dired-revert)
+         (dired-lsi-mode 1)
+         (dired-goto-file link)
+         (let ((full-line (= (overlay-end (dired-lsi-tests--overlay-for link))
+                             (line-end-position))))
+           (dired-hide-details-mode 1)
+           (let ((overlay (dired-lsi-tests--overlay-for link)))
+             (list full-line
+                   (= (overlay-end overlay)
+                      (save-excursion (dired-move-to-end-of-filename t)))
+                   (substring-no-properties (overlay-get overlay 'after-string))
+                   (null (dired-lsi-tests--overlay-for broken)))))))
+     '(t t " / Link target" t))))
+
+(cort-deftest dired-lsi-mode-rejects-control-bytes-but-accepts-text
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (dolist (fixture '(("binary" . "Before\0after")
+                          ("control" . "Escape\33code")
+                          ("windows" . "Café\tmemo\r\nSecond line\r\n")))
+         (let ((folder (expand-file-name (car fixture) dir))
+               (coding-system-for-write 'utf-8-unix))
+           (mkdir folder)
+           (with-temp-file (expand-file-name ".description.lsi" folder)
+             (insert (cdr fixture)))))
+       (dired-revert)
+       (dired-lsi-mode 1)
+       (list (dired-lsi--read-description (expand-file-name "binary" dir))
+             (dired-lsi--read-description (expand-file-name "control" dir))
+             (dired-lsi--read-description (expand-file-name "windows" dir))
+             (length (dired-lsi-tests--descriptions))))
+     '(nil nil "Café\tmemo\nSecond line\n" 1))))
+
+(cort-deftest dired-lsi-refresh-reads-files-without-reverting
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (dired-lsi-mkdir-with-description "docs" "Old")
+       (dired-lsi-mode 1)
+       (let ((file (expand-file-name "docs" dir)))
+         (dired-goto-file file)
+         (dired-mark 1)
+         (dired-goto-file file)
+         (let ((position (point))
+               (listing (buffer-string))
+               (old-overlay (dired-lsi-tests--overlay-for file)))
+           (with-temp-file (expand-file-name ".description.lsi" file)
+             (insert "New\n"))
+           (dired-lsi-refresh)
+           (list (= position (point))
+                 (equal-including-properties listing (buffer-string))
+                 (null (overlay-buffer old-overlay))
+                 (dired-lsi-tests--descriptions)))))
+     '(t t t (" / New")))))
+
+(cort-deftest dired-lsi-single-line-is-display-only
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (let ((description "Summary  \nMore details\n")
+             (folder (expand-file-name "docs" dir))
+             (dired-lsi-single-line t))
+         (dired-lsi-mkdir-with-description folder description)
+         (dired-lsi-mode 1)
+         (let ((compact (dired-lsi-tests--descriptions))
+               (stored (dired-lsi--read-description folder)))
+           (let ((dired-lsi-single-line nil))
+             (dired-lsi-refresh)
+             (list compact
+                   (equal description stored)
+                   (string-suffix-p "More details"
+                                    (car (dired-lsi-tests--descriptions))))))))
+     '((" / Summary") t t))))
+
+(cort-deftest dired-lsi-commands-respect-directory-context
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (let* ((branch (expand-file-name "branch" dir))
+              (folder (expand-file-name "new folder" branch))
+              prompt-directory header-error)
+         (mkdir branch)
+         (dired-revert)
+         (dired-insert-subdir branch)
+         (dired-lsi-mode 1)
+         (dired-goto-subdir (file-name-as-directory branch))
+         (condition-case err
+             (call-interactively #'dired-lsi-add-description)
+           (user-error (setq header-error (error-message-string err))))
+         (cl-letf (((symbol-function 'read-file-name)
+                    (lambda (_prompt parent &rest _args)
+                      (setq prompt-directory parent)
+                      "new folder"))
+                   ((symbol-function 'read-string)
+                    (lambda (&rest _args) "New description")))
+           (call-interactively #'dired-lsi-mkdir-with-description))
+         (list header-error
+               (equal prompt-directory (file-name-as-directory branch))
+               (file-exists-p (expand-file-name "new folder" dir))
+               (dired-lsi--read-description folder)
+               (dired-lsi-tests--descriptions))))
+     '("Select a directory to describe" t nil "New description"
+       (" / New description")))))
+
+(cort-deftest dired-lsi-commands-reject-invalid-writes
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (let ((folder (expand-file-name "docs" dir))
+             (broken (expand-file-name "broken" dir)))
+         (dired-lsi-mkdir-with-description folder "Original")
+         (make-symbolic-link "missing" broken)
+         (list
+          (condition-case nil
+              (dired-lsi-add-description folder "Invalid\0memo")
+            (user-error t))
+          (dired-lsi--read-description folder)
+          (condition-case nil
+              (dired-lsi-mkdir-with-description "invalid" "Invalid\0memo")
+            (user-error (not (file-exists-p (expand-file-name "invalid" dir)))))
+          (condition-case nil
+              (dired-lsi-mkdir-with-description (file-name-as-directory broken)
+                                                "Broken")
+            (user-error (file-symlink-p broken)))
+          (progn
+            (dired-lsi-add-description folder "")
+            (dired-lsi-add-description folder "")
+            (file-exists-p (expand-file-name ".description.lsi" folder))))))
+     '(t "Original" t "missing" nil))))
+
+(cort-deftest dired-lsi-mode-cleans-up-on-major-mode-change
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (dired-lsi-mkdir-with-description "docs" "Original")
+       (dired-lsi-mode 1)
+       (let ((package-overlay
+              (dired-lsi-tests--overlay-for (expand-file-name "docs" dir)))
+             (other-overlay (make-overlay (point-min) (1+ (point-min)))))
+         (fundamental-mode)
+         (list (null (overlay-buffer package-overlay))
+               (eq (overlay-buffer other-overlay) (current-buffer))
+               (memq #'dired-lsi--refresh-if-changed post-command-hook)
+               (local-variable-p 'dired-lsi--listing-tick))))
+     '(t t nil nil))))
+
 ;; Local Variables:
 ;; indent-tabs-mode: nil
 ;; End:

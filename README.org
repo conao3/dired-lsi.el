@@ -46,7 +46,10 @@ Machine learning project:
 
 *** Manual
 
+With the package on your load path:
+
 #+begin_src emacs-lisp
+(require 'dired-lsi)
 (add-hook 'dired-mode-hook 'dired-lsi-mode)
 #+end_src
 
@@ -78,19 +81,21 @@ Enable =dired-lsi-mode= in any dired buffer to display directory descriptions.
 
 *** Commands
 
-- =dired-lsi-add-description= - Add or edit a description for the directory at point
-- =dired-lsi-mkdir-with-description= - Create a new directory with a description
+- =dired-lsi-add-description= - Add or edit the description for the directory at point. Submit an empty description to remove the file.
+- =dired-lsi-mkdir-with-description= - Create a new directory with a description. The prompt starts in the Dired subdirectory at point.
+- =dired-lsi-refresh= - Reload descriptions without reverting the Dired listing or clearing its marks.
 
 *** Manual editing
 
-Descriptions are stored in =.description.lsi= files within each directory. You can edit these files directly.
+Descriptions are plain text stored in =.description.lsi= inside each directory. You can edit these files directly for multiline notes. Tabs and newlines are allowed; files with other control characters, unreadable files, and whitespace-only descriptions are ignored.
 
-After manual edits, revert the dired buffer with =g= (=dired-revert=) to see changes.
+Use =M-x dired-lsi-refresh= to see description edits without disturbing the listing, or press =g= to reload both the listing and descriptions.
 
 ** Customization
 
 - =dired-lsi-separator= - String displayed between filename and description (default: =" / "=)
 - =dired-lsi-create-spacer-fn= - Function returning additional spacing string (for icon alignment)
+- =dired-lsi-single-line= - Show only the first line of each description in Dired. By default, all lines are shown. This does not change any file contents.
 
 ** Contributing
 
