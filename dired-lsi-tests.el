@@ -181,6 +181,7 @@
                 (dired-subdir-hidden-p (file-name-as-directory branch))))
            (dired-goto-subdir (file-name-as-directory branch))
            (dired-hide-subdir 1)
+           (run-hooks 'post-command-hook)
            (list still-hidden
                  (substring-no-properties
                   (overlay-get (dired-lsi-tests--overlay-for root)
