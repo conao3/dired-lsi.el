@@ -148,6 +148,25 @@
                   (list (concat " 界 First\n\\&" indent "Second"))))))
      t)))
 
+(cort-deftest dired-lsi-mode-counts-spacer-tabs-as-one-column
+  '((:equal
+     (dired-lsi-tests--with-listing dir
+       (dired-lsi-mkdir-with-description "docs" "First\nSecond")
+       (let ((dired-lsi-create-spacer-fn (lambda () "  \t")))
+         (setq-local tab-width 8)
+         (dired-lsi-mode 1)
+         (dired-goto-file (expand-file-name "docs" dir))
+         (end-of-line)
+         (let ((column (+ (current-column)
+                          (string-width dired-lsi-separator)))
+               (description (car (dired-lsi-tests--descriptions))))
+           (with-temp-buffer
+             (setq-local tab-width 8)
+             (insert description)
+             (search-backward "Second")
+             (- (current-column) column)))))
+     3)))
+
 (cort-deftest dired-lsi-mode-runs-from-dired-mode-hook
   '((:equal
      (let ((dired-mode-hook (list #'dired-lsi-mode)))

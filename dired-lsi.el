@@ -128,7 +128,11 @@ This affects display only; the description file is left unchanged."
       (when (string-match-p "\n" desc)
         (setq desc
               (replace-regexp-in-string
-               "\n" (concat "\n" (funcall dired-lsi-create-spacer-fn)
+               "\n" (concat "\n"
+                            ;; Count a spacer tab as one column.
+                            (subst-char-in-string
+                             ?\t ?\s
+                             (or (funcall dired-lsi-create-spacer-fn) ""))
                             (make-string (+ (current-column)
                                             (string-width dired-lsi-separator))
                                          ?\s))
