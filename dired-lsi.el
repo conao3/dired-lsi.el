@@ -126,17 +126,15 @@ This affects display only; the description file is left unchanged."
     (setq desc (string-trim-right desc))
     (unless (string-empty-p desc)
       (when (string-match-p "\n" desc)
-        (setq desc
-              (replace-regexp-in-string
-               "\n" (concat "\n"
-                            ;; Count a spacer tab as one column.
-                            (subst-char-in-string
-                             ?\t ?\s
-                             (or (funcall dired-lsi-create-spacer-fn) ""))
-                            (make-string (+ (current-column)
-                                            (string-width dired-lsi-separator))
-                                         ?\s))
-               desc t t)))
+        (let ((padding
+               (concat "\n"
+                       ;; Count a spacer tab as one column.
+                       (subst-char-in-string
+                        ?\t ?\s (or (funcall dired-lsi-create-spacer-fn) ""))
+                       (make-string (+ (current-column)
+                                       (string-width dired-lsi-separator))
+                                    ?\s))))
+          (setq desc (mapconcat #'identity (split-string desc "\n" nil) padding))))
       (concat dired-lsi-separator
               (propertize desc 'face 'dired-lsi-default-face)))))
 

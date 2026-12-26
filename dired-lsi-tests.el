@@ -52,6 +52,7 @@
   '((:equal
      (dired-lsi-tests--with-listing dir
        (dired-lsi-mkdir-with-description "docs" "Read me")
+       (dired-lsi-mkdir-with-description "extra" "More")
        (let ((listing (buffer-string))
              (invisibility (copy-tree buffer-invisibility-spec))
              (width tab-width)
@@ -74,7 +75,7 @@
                  (eq local-width (local-variable-p 'tab-width))
                  (null (dired-lsi-tests--descriptions))
                  (eq (overlay-buffer other-overlay) (current-buffer))))))
-     '((" / Read me") t t t t t t t))))
+     '((" / Read me" " / More") t t t t t t t))))
 
 (cort-deftest dired-lsi-mode-refreshes-each-buffer
   '((:equal
@@ -112,7 +113,8 @@
        (dired-lsi-mkdir-with-description "first" "First")
        (dired-lsi-mode 1)
        (dired-lsi--refresh-if-changed)
-       (let ((overlay (car (dired-lsi--overlays-in (point-min) (point-max)))))
+       (let* ((overlay (car (dired-lsi--overlays-in (point-min) (point-max))))
+              (present (and overlay (eq (overlay-buffer overlay) (current-buffer)))))
          (dired-next-line 1)
          (dired-lsi--refresh-if-changed)
          (let ((same-overlay (eq overlay (car (dired-lsi--overlays-in
@@ -126,9 +128,9 @@
              (dired-goto-file (expand-file-name "first" dir))
              (dired-do-kill-lines 1)
              (dired-lsi--refresh-if-changed)
-             (list same-overlay (length both)
+             (list present same-overlay (length both)
                    (dired-lsi-tests--descriptions))))))
-     '(t 2 (" / Second")))))
+     '(t t 2 (" / Second")))))
 
 (cort-deftest dired-lsi-mode-aligns-literal-multiline-descriptions
   '((:equal
