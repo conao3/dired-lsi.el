@@ -1,0 +1,35 @@
+{
+  "stage": 2,
+  "auditor_commit": "bbeb1b0e3c2dc29f1546624cdbebfde4e33c798c",
+  "counts": {"survived": 3, "disproved": 0, "vetoed": 0},
+  "findings": [
+    {
+      "id": "T1",
+      "status": "survived",
+      "location": "dired-lsi-tests.el:51-77",
+      "evidence": "All 15 tests passed without cleanup widening. A described sibling outside the restriction retained its overlay only under that mutation."
+    },
+    {
+      "id": "T2",
+      "status": "survived",
+      "location": "dired-lsi-tests.el:114-119",
+      "evidence": "Dropping a sole overlay on unchanged ticks yielded two empty lookups and all 15 tests passed. Unconditional loss on unchanged ticks failed the later count, while identity still passed."
+    },
+    {
+      "id": "10wh",
+      "source": "10wh.md",
+      "status": "survived",
+      "location": "dired-lsi.el:128-139",
+      "scope": "Multiline formatter stress case only",
+      "pairs": 20,
+      "order": "alternating AB and BA",
+      "geometric_mean_speedup": 1.9598,
+      "lower_95_percent_endpoint": 1.7957,
+      "evidence": "Output including properties matched on the stress case and 14 edge cases."
+    }
+  ],
+  "ci": {"source": "ci-wins.md", "verified_savings_seconds": 0, "action": "none"},
+  "workflow_actions_lock_needed": false,
+  "victim_sleeps_found": 0,
+  "public_api_changes": []
+}
