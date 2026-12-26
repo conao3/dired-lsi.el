@@ -1,0 +1,24 @@
+Feature and customization group
+  dired-lsi
+
+Autoloaded commands
+  (dired-lsi-mode &optional ARG)
+  (dired-lsi-refresh)
+  (dired-lsi-add-description DIR DESC)
+  (dired-lsi-mkdir-with-description NAME DESC)
+
+Options
+  dired-lsi-separator string " / "
+  dired-lsi-create-spacer-fn function #'ignore
+  dired-lsi-single-line boolean nil
+
+Variables
+  dired-lsi-description-history nil
+  dired-lsi-mode nil (buffer-local)
+  dired-lsi-mode-hook (generated minor mode hook)
+
+Face
+  dired-lsi-default-face inherits font-lock-warning-face
+
+Compatibility alias (obsolete, private)
+  dired-lsi--create-spacer-fn -> dired-lsi-create-spacer-fn

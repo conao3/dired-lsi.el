@@ -1,0 +1,36 @@
+{
+  "stage": 1,
+  "files_read_in_full": [
+    "dired-lsi.el",
+    "dired-lsi-tests.el",
+    "Makefile",
+    "Keg",
+    ".github/workflows/test.yml",
+    ".github/workflows/actions.lock"
+  ],
+  "findings": [
+    {
+      "id": "T1",
+      "category": "test coverage",
+      "location": "dired-lsi-tests.el:51-77",
+      "evidence": "All 15 tests pass with widening removed from dired-lsi--remove-all-overlays. The only description lies on the narrowed row.",
+      "check": "Add a described sibling outside the restriction and verify both overlays disappear."
+    },
+    {
+      "id": "T2",
+      "category": "weak assertion",
+      "location": "dired-lsi-tests.el:114-119",
+      "evidence": "The identity comparison accepts two nil lookups. Later checks cover the edited listing only.",
+      "check": "Require a live overlay before comparing identity after movement."
+    }
+  ],
+  "no_findings": [
+    "entirely infallible tests",
+    "redundant wrappers",
+    "comments repeating code",
+    "dead legacy paths",
+    "duplicated logic",
+    "fixed sleeps",
+    "confirmed production bugs"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "base": "6ecfa74eb45a3a34b67fee82c36fa7db4d723d13",
+  "environment": "Codex Cloud VM, Debian 13 x86_64, GNU Emacs 30.1",
+  "cort": "8c32160e9462d5214a5c2b9526a1b1c6bed13985",
+  "ansi": "584be727097c9e34638d8c6161560de60202fb18",
+  "make_test": {
+    "exit": 2,
+    "reason": "keg unavailable"
+  },
+  "command": "emacs-nox --dump-file \"$EMACSPATH\"/emacs-*.pdmp -Q --batch -L . -L \"$D/cort\" -L \"$D/ansi\" -l dired-lsi-tests.el -f cort-test-run",
+  "scope": "Fresh processes loading source, including startup and fixture cleanup. No Keg build. Python perf_counter_ns, captured output.",
+  "runs": 10,
+  "tests_per_run": 15,
+  "passed_per_run": 15,
+  "failures": 0,
+  "errors": 0,
+  "observed_flakes": 0,
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "wall_seconds": [
+    3.813639721,
+    0.54521802,
+    0.552961799,
+    0.607579394,
+    0.433377863,
+    0.417538056,
+    0.456412005,
+    0.472684424,
+    0.424499148,
+    0.45775713
+  ],
+  "median_seconds": 0.465220777
+}
