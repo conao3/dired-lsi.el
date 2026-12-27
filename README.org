@@ -2,41 +2,27 @@
 
 #+html: <p align="center"><img src="docs/assets/banner.png" alt="dired-lsi.el: Add directory descriptions to dired buffers and show them inline" width="880"></p>
 #+html: <p align="center"><strong>Add directory descriptions to dired buffers and show them inline</strong></p>
-#+html: <p align="center"><a href="https://github.com/conao3/dired-lsi.el/actions/workflows/test.yml"><img src="https://github.com/conao3/dired-lsi.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/dired-lsi.el"><img src="https://img.shields.io/static/v1?label=elispore&message=dired-lsi.el&color=c96442" alt="Elispore"></a> <a href="https://github.com/conao3/dired-lsi.el/releases"><img src="https://img.shields.io/github/v/tag/conao3/dired-lsi.el" alt="Latest tag"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/dired-lsi.el" alt="License"></a> <a href="dired-lsi.el"><img src="https://img.shields.io/badge/Emacs-26.1%2B-7F5AB6" alt="Emacs 26.1+"></a> <a href="https://github.com/conao3/dired-lsi.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/dired-lsi.el?style=flat" alt="GitHub stars"></a></p>
-#+html: <p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#customization">Customization</a> | <a href="#license">License</a></p>
+#+html: <p align="center"><a href="https://github.com/conao3/dired-lsi.el/actions/workflows/test.yml"><img src="https://github.com/conao3/dired-lsi.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/dired-lsi.el"><img src="https://img.shields.io/static/v1?label=elispore&amp;message=dired-lsi.el&amp;color=c96442" alt="Elispore"></a> <a href="https://github.com/conao3/dired-lsi.el/releases"><img src="https://img.shields.io/github/v/tag/conao3/dired-lsi.el" alt="Latest tag"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/dired-lsi.el" alt="License"></a> <a href="dired-lsi.el"><img src="https://img.shields.io/badge/Emacs-26.1%2B-7F5AB6" alt="Emacs 26.1+"></a> <a href="https://github.com/conao3/dired-lsi.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/dired-lsi.el?style=flat" alt="GitHub stars"></a></p>
+#+html: <p align="center"><a href="#quick-start">Quick start</a> | <a href="#usage">Usage</a> | <a href="#options">Options</a> | <a href="#license">License</a></p>
 #+html: <h1>dired-lsi.el</h1>
 
-Add directory descriptions to dired buffers. Annotate your folders with helpful memos that display inline.
+Dired listings show only directory names, making large project trees and system directories hard to scan. ~dired-lsi~ reads ~.description.lsi~ inside each folder and displays descriptions inline as overlays without altering Dired marks. It works as a standalone Emacs client for [[https://github.com/ShotaroKataoka/ls-Improved][ls-Improved]].
 
-This package is an Emacs client for [[https://github.com/ShotaroKataoka/ls-Improved][ls-Improved]], but also works standalone.
+#+html: <p align="center"><img src="https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/dired-lsi.gif" alt="dired-lsi demo"></p>
 
-[[https://github.com/conao3/dired-lsi.el][https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/dired-lsi.gif]]
+* Quick start
 
-** Examples
+~dired-lsi~ requires Emacs 26.1 or later and is available on MELPA.
 
-Filesystem Hierarchy Standard directory:
-
-[[https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/fhs-sample.png][https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/fhs-sample.png]]
-
-Machine learning project:
-
-[[https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/ml-sample.png][https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/ml-sample.png]]
-
-** Requirements
-
-- Emacs 26.1 or later
-
-** Installation
-
-*** Using leaf.el
+Install with ~leaf~:
 
 #+begin_src emacs-lisp
 (leaf dired-lsi
   :ensure t
-  :hook dired-mode-hook)
+  :hook (dired-mode-hook . dired-lsi-mode))
 #+end_src
 
-*** Using use-package
+Or with ~use-package~:
 
 #+begin_src emacs-lisp
 (use-package dired-lsi
@@ -44,78 +30,43 @@ Machine learning project:
   :hook (dired-mode . dired-lsi-mode))
 #+end_src
 
-*** Manual
+To share the same ~.description.lsi~ notes in your terminal, you can optionally install the ~ls-Improved~ CLI:
 
-With the package on your load path:
-
-#+begin_src emacs-lisp
-(require 'dired-lsi)
-(add-hook 'dired-mode-hook 'dired-lsi-mode)
-#+end_src
-
-*** With dired-git integration
-
-If you use [[https://github.com/conao3/dired-git.el][dired-git]] with all-the-icons:
-
-#+begin_src emacs-lisp
-(leaf dired-lsi
-  :ensure t
-  :custom ((dired-lsi-create-spacer-fn
-            . (lambda () (when all-the-icons-dired-mode "  \t"))))
-  :hook dired-mode-hook)
-#+end_src
-
-*** Optional: ls-Improved CLI
-
-You can also install the =ls-improved= command-line tool via pip:
-
-#+begin_src bash
+#+begin_src sh
 pip install ls-Improved
 #+end_src
 
-See [[https://github.com/ShotaroKataoka/ls-Improved][ls-Improved]] for details.
+* Usage
 
-** Usage
+| Command                              | Description                                                                   |
+|--------------------------------------+-------------------------------------------------------------------------------|
+| ~dired-lsi-mode~                     | Toggle inline directory descriptions in the current Dired buffer              |
+| ~dired-lsi-add-description~          | Add or edit ~.description.lsi~ at point (empty string removes the file)       |
+| ~dired-lsi-mkdir-with-description~   | Create a directory and write its ~.description.lsi~ in a single step          |
+| ~dired-lsi-refresh~                  | Reload descriptions from disk without reverting Dired or clearing marks       |
 
-Enable =dired-lsi-mode= in any dired buffer to display directory descriptions.
+** Examples
 
-*** Commands
+System directory layout with FHS descriptions:
 
-- =dired-lsi-add-description= - Add or edit the description for the directory at point. Submit an empty description to remove the file.
-- =dired-lsi-mkdir-with-description= - Create a new directory with a description. The prompt starts in the Dired subdirectory at point.
-- =dired-lsi-refresh= - Reload descriptions without reverting the Dired listing or clearing its marks.
+#+html: <p align="center"><img src="https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/fhs-sample.png" alt="FHS sample"></p>
 
-*** Manual editing
+Machine learning project tree with directory notes:
 
-Descriptions are plain text stored in =.description.lsi= inside each directory. You can edit these files directly for multiline notes. Tabs and newlines are allowed; files with other control characters, unreadable files, and whitespace-only descriptions are ignored.
+#+html: <p align="center"><img src="https://raw.githubusercontent.com/conao3/files/master/blob/dired-lsi.el/ml-sample.png" alt="ML project sample"></p>
 
-Use =M-x dired-lsi-refresh= to see description edits without disturbing the listing, or press =g= to reload both the listing and descriptions.
+* Options
 
-** Customization
+| Option                        | Default | Description                                                                   |
+|-------------------------------+---------+-------------------------------------------------------------------------------|
+| ~dired-lsi-separator~         | ~" / "~ | Separator inserted between the directory name and its description             |
+| ~dired-lsi-single-line~       | ~nil~   | Collapse multi-line descriptions onto a single line                           |
+| ~dired-lsi-create-spacer-fn~  | fn      | Computes line indentation for alignment with ~all-the-icons-dired-mode~ / ~dired-git~ |
 
-- =dired-lsi-separator= - String displayed between filename and description (default: =" / "=)
-- =dired-lsi-create-spacer-fn= - Function returning additional spacing string (for icon alignment)
-- =dired-lsi-single-line= - Show only the first line of each description in Dired. By default, all lines are shown. This does not change any file contents.
+** Faces
 
-** Contributing
+- ~dired-lsi-default-face~: Controls the color and styling of inline description overlays.
 
-Contributions are welcome. Please feel free to submit issues and pull requests.
+* License
 
-*** Running tests
-
-#+begin_src shell
-# Install keg (test runner)
-git clone https://github.com/conao3/keg ~/.keg
-export PATH="$HOME/.keg/bin:$PATH"
-
-# Run tests
-make test
-#+end_src
-
-** License
-
-GPL-3.0. See [[https://github.com/conao3/dired-lsi.el/blob/master/LICENSE][LICENSE]] for details.
-
-** Author
-
-Naoya Yamashita ([[https://github.com/conao3][conao3]])
+Licensed under the GNU General Public License v3.0. See [[file:LICENSE][LICENSE]] for details.
